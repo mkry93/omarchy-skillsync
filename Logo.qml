@@ -6,8 +6,7 @@ Item {
 
   property color color: "#ffffff"
 
-  // BarIconContent wraps icon components in a Loader. Without an implicit
-  // size the Loader collapses to 0x0 and the icon never paints.
+  // Natural size, so a host that only reads implicit sizes still gets a box.
   implicitWidth: 32
   implicitHeight: 32
 

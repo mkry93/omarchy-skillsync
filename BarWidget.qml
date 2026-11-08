@@ -9,6 +9,12 @@ BarWidget {
   readonly property bool opened: panelItem ? panelItem.opened === true : false
   readonly property bool popoutSwitchClosing: panelItem ? panelItem.popoutSwitchClosing === true : false
 
+  // nf-md-book_sync (U+F169C), written as its surrogate pair rather than pasted
+  // in: the glyph reads as "shared skills library that syncs" and the escape
+  // stays legible in a diff. The bar's built-in glyph path handles sizing,
+  // optical centering, and foreground/active color.
+  readonly property string glyph: "\uDB85\uDE9C"
+
   property var panelItem: null
 
   function open() { if (panelItem) panelItem.open() }
@@ -64,14 +70,9 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: ""
+    text: root.glyph
+    active: root.opened
     tooltipText: root.opened ? "Close SkillSync" : "SkillSync"
-    iconComponent: Component {
-      Logo {
-        anchors.fill: parent
-        color: button.foreground
-      }
-    }
 
     onPressed: function(b) {
       if (b === Qt.LeftButton) root.togglePanel()
