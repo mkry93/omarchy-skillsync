@@ -147,9 +147,9 @@ class ScanSyncTests(unittest.TestCase):
         fake_npx = self.home / "fake-npx"
         fake_npx.write_text(
             "#!/usr/bin/env python3\n"
-            "import json, os\n"
+            "import json, os, sys\n"
             "from pathlib import Path\n"
-            "Path('skills-lock.json').write_text(json.dumps({'cwd': os.getcwd()}))\n"
+            "Path('skills-lock.json').write_text(json.dumps({'cwd': os.getcwd(), 'argv': sys.argv[1:]}))\n"
             "print(json.dumps({'ok': True}))\n",
             encoding="utf-8",
         )
@@ -168,7 +168,28 @@ class ScanSyncTests(unittest.TestCase):
         self.assertFalse(legacy_lock.exists())
         lock_file = expected_dir / "skills-lock.json"
         self.assertTrue(lock_file.is_file())
-        self.assertEqual(json.loads(lock_file.read_text(encoding="utf-8"))["cwd"], str(expected_dir))
+        recorded = json.loads(lock_file.read_text(encoding="utf-8"))
+        self.assertEqual(recorded["cwd"], str(expected_dir))
+        self.assertIn("-g", recorded["argv"])
+        self.assertNotIn("--skills-dir", recorded["argv"])
+
+    def test_install_raises_when_skills_cli_returns_empty_list(self):
+        fake_npx = self.home / "fake-npx-empty"
+        fake_npx.write_text(
+            "#!/usr/bin/env python3\n"
+            "import sys\n"
+            "print('Error: [SKILLS_UNKNOWN_OPTION] Unknown option: --bad', file=sys.stderr)\n"
+            "print('[]')\n",
+            encoding="utf-8",
+        )
+        fake_npx.chmod(0o755)
+        kit = skillkit.Skillkit(
+            home=self.home,
+            env={"HOME": str(self.home), "SKILLKIT_NPX": str(fake_npx)},
+        )
+        with self.assertRaises(RuntimeError) as ctx:
+            kit.install("owner/repo@demo")
+        self.assertIn("SKILLS_UNKNOWN_OPTION", str(ctx.exception))
 
 
 class RemoteNormalizeTests(unittest.TestCase):

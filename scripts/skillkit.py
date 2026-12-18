@@ -646,16 +646,20 @@ class Skillkit:
         target_lock = self.config_dir / "skills-lock.json"
         if legacy_lock.is_file() and not target_lock.exists():
             shutil.move(str(legacy_lock), str(target_lock))
-        cmd = self.npx_cmd() + ["add", source, "-y", "--json", "--skills-dir", str(self.canonical_dir)]
+        cmd = self.npx_cmd() + ["add", source, "-y", "-g", "--json"]
         if skill_name:
             cmd.extend(["--skill", skill_name])
+        if agents:
+            cmd.extend(["--agent", *agents])
+        env = dict(self.env)
+        env["HOME"] = str(self.home)
         proc = subprocess.run(
             cmd,
             cwd=str(self.config_dir),
             capture_output=True,
             text=True,
             timeout=NPX_INSTALL_TIMEOUT,
-            env=self.env,
+            env=env,
         )
         stdout = (proc.stdout or "").strip()
         stderr = (proc.stderr or "").strip()
@@ -667,6 +671,8 @@ class Skillkit:
                 parsed = json.loads(stdout)
             except json.JSONDecodeError:
                 parsed = None
+        if parsed == []:
+            raise RuntimeError(stderr or "No skills were installed")
         return {
             "source": source,
             "skill": skill_name or "",
