@@ -258,6 +258,7 @@ class Skillkit:
         self.grok = Path(self.env.get("GROK_HOME") or (self.home / ".grok"))
         self.hermes = Path(self.env.get("HERMES_HOME") or (self.home / ".hermes"))
         self.vibe = Path(self.env.get("VIBE_HOME") or (self.home / ".vibe"))
+        self.config_dir = self.config / "omarchy" / "skillsync"
         self.canonical_dir = self.home / ".agents" / "skills"
 
     def expand(self, template: str) -> Path:
@@ -640,11 +641,17 @@ class Skillkit:
         if "@" in spec and not spec.startswith("http") and skill is None:
             source, skill_name = spec.split("@", 1)
         self.canonical_dir.mkdir(parents=True, exist_ok=True)
+        self.config_dir.mkdir(parents=True, exist_ok=True)
+        legacy_lock = self.home / "skills-lock.json"
+        target_lock = self.config_dir / "skills-lock.json"
+        if legacy_lock.is_file() and not target_lock.exists():
+            shutil.move(str(legacy_lock), str(target_lock))
         cmd = self.npx_cmd() + ["add", source, "-y", "--json", "--skills-dir", str(self.canonical_dir)]
         if skill_name:
             cmd.extend(["--skill", skill_name])
         proc = subprocess.run(
             cmd,
+            cwd=str(self.config_dir),
             capture_output=True,
             text=True,
             timeout=NPX_INSTALL_TIMEOUT,

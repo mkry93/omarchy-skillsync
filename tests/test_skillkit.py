@@ -143,6 +143,33 @@ class ScanSyncTests(unittest.TestCase):
         self.assertTrue(payload["ok"])
         self.assertGreaterEqual(payload["skillCount"], 2)
 
+    def test_install_runs_in_config_dir_and_migrates_lockfile(self):
+        fake_npx = self.home / "fake-npx"
+        fake_npx.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, os\n"
+            "from pathlib import Path\n"
+            "Path('skills-lock.json').write_text(json.dumps({'cwd': os.getcwd()}))\n"
+            "print(json.dumps({'ok': True}))\n",
+            encoding="utf-8",
+        )
+        fake_npx.chmod(0o755)
+        legacy_lock = self.home / "skills-lock.json"
+        legacy_lock.write_text('{"skills": {"old": {}}}', encoding="utf-8")
+
+        kit = skillkit.Skillkit(
+            home=self.home,
+            env={"HOME": str(self.home), "SKILLKIT_NPX": str(fake_npx)},
+        )
+        result = kit.install("owner/repo@demo")
+
+        expected_dir = self.home / ".config" / "omarchy" / "skillsync"
+        self.assertEqual(result["output"], {"ok": True})
+        self.assertFalse(legacy_lock.exists())
+        lock_file = expected_dir / "skills-lock.json"
+        self.assertTrue(lock_file.is_file())
+        self.assertEqual(json.loads(lock_file.read_text(encoding="utf-8"))["cwd"], str(expected_dir))
+
 
 class RemoteNormalizeTests(unittest.TestCase):
     def test_verified_publisher(self):
