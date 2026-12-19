@@ -52,7 +52,7 @@ Panel {
   readonly property int unwiredCount: Number(root.scanData.unwiredCount || 0)
   readonly property bool busy: root.scanning || root.searching || root.acting
   readonly property string headerSummary: {
-    if (root.statusText !== "" && root.statusKind !== "error") return root.statusText
+    if (root.statusText !== "") return root.statusText
     if (root.tab === "discover") {
       if (root.searching) return "Searching skills.sh…"
       if (root.remoteQuery !== "") return root.visibleRemote.length + " matches on skills.sh"

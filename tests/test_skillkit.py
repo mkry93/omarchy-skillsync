@@ -192,6 +192,33 @@ class ScanSyncTests(unittest.TestCase):
         self.assertIn("SKILLS_UNKNOWN_OPTION", str(ctx.exception))
 
 
+    def test_install_formats_cli_error_without_box_chars_or_npm_notice(self):
+        fake_npx = self.home / "fake-npx-missing"
+        fake_npx.write_text(
+            "#!/usr/bin/env python3\n"
+            "import sys\n"
+            "print('│\\n●   antigravity  Agent detected — installing non-interactively\\n│\\n"
+            "■  [SKILLS_NO_MATCHING_SKILLS] No matching skills found for: graphviz\\n"
+            "│  ╰▶ fix: Available skills:\\n│    - documd-visuals\\n"
+            "npm notice\\nnpm notice New major version of npm available!\\n', file=sys.stderr)\n"
+            "sys.exit(1)\n",
+            encoding="utf-8",
+        )
+        fake_npx.chmod(0o755)
+        kit = skillkit.Skillkit(
+            home=self.home,
+            env={"HOME": str(self.home), "SKILLKIT_NPX": str(fake_npx)},
+        )
+        with self.assertRaises(RuntimeError) as ctx:
+            kit.install("markdown-viewer/skills@graphviz")
+        msg = str(ctx.exception)
+        self.assertIn("No matching skills found for: graphviz", msg)
+        self.assertIn("documd-visuals", msg)
+        self.assertNotIn("npm notice", msg)
+        self.assertNotIn("Agent detected", msg)
+        self.assertNotIn("│", msg)
+
+
 class RemoteNormalizeTests(unittest.TestCase):
     def test_verified_publisher(self):
         kit = skillkit.Skillkit(home=tempfile.gettempdir())

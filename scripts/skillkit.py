@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -81,6 +82,27 @@ READ_ONLY_SOURCES = (
 )
 
 SKIP_DIR_NAMES = frozenset({".system", "node_modules", ".git", "__pycache__"})
+
+
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def format_cli_error(stderr: str, stdout: str, fallback: str) -> str:
+    raw = ANSI_RE.sub("", stderr or stdout or "")
+    lines = []
+    for line in raw.splitlines():
+        cleaned = line.strip()
+        if not cleaned or cleaned.startswith("npm notice"):
+            continue
+        cleaned = cleaned.lstrip("│●◇■├╰─╮╯▶ ").strip()
+        if not cleaned:
+            continue
+        if "Agent detected" in cleaned:
+            continue
+        lines.append(cleaned)
+    if not lines:
+        return fallback
+    return " · ".join(lines)
 
 
 def emit(payload: dict) -> None:
@@ -664,7 +686,7 @@ class Skillkit:
         stdout = (proc.stdout or "").strip()
         stderr = (proc.stderr or "").strip()
         if proc.returncode != 0:
-            raise RuntimeError(stderr or stdout or f"skills add failed ({proc.returncode})")
+            raise RuntimeError(format_cli_error(stderr, stdout, f"skills add failed ({proc.returncode})"))
         parsed = None
         if stdout:
             try:
@@ -672,7 +694,7 @@ class Skillkit:
             except json.JSONDecodeError:
                 parsed = None
         if parsed == []:
-            raise RuntimeError(stderr or "No skills were installed")
+            raise RuntimeError(format_cli_error(stderr, "", "No skills were installed"))
         return {
             "source": source,
             "skill": skill_name or "",
